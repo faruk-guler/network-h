@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPv6 Hesaplama — Network for Humanity</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#fdf5f4; --panel:#fff; --ink:#383234; --soft:#6f6468; --line:#e6d8d7; --free:#ecdfde;
+  --net:#1c6fae; --net-bg:#e3eef7; --host:#a8481f; --host-bg:#f9e8df; --sub:#3f6b1f; --sub-bg:#e6f0dc; --err:#a31621;
+  --head:"Bahnschrift","DIN Alternate","Arial Narrow",sans-serif;
+  --body:"Segoe UI",system-ui,sans-serif;
+  --mono:Consolas,"Cascadia Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1618; --panel:#241f21; --ink:#efe7e7; --soft:#b3a6a9; --line:#40373a; --free:#40373a;
+  --net:#79b8ea; --net-bg:#1d3244; --host:#eb9a74; --host-bg:#44291d; --sub:#a5d07f; --sub-bg:#2a3a1d; --err:#ff8f8f;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+main{max-width:1000px;margin:0 auto;padding:32px 16px 64px}
+h1,h2{font-family:var(--head);line-height:1.15;margin:0}
+h1{font-size:2.2rem;color:var(--net)}
+h2{font-size:1.35rem;margin:40px 0 12px}
+p{margin:6px 0 0;max-width:68ch}
+.soft{color:var(--soft)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+label{display:block;font-weight:600;margin-bottom:4px}
+input,select,textarea{font:1.25rem var(--mono);width:100%;color:inherit;background:var(--panel);border:1px solid var(--soft);border-radius:4px;padding:10px 12px}
+textarea{display:block;line-height:1.5;resize:vertical}
+input[type=range]{padding:0;accent-color:var(--net);border:0;background:none}
+[aria-invalid=true]{border-color:var(--err);outline:1px solid var(--err)}
+:focus-visible{outline:3px solid var(--net);outline-offset:2px}
+.wide{grid-column:1/-1}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px}
+.error{color:var(--err);font-weight:600;min-height:1.6em;margin:8px 0 0}
+.big{font:600 1.6rem var(--mono);color:var(--net);margin:0;max-width:none;overflow-wrap:anywhere}
+.big.bad{color:var(--host)}
+.scroll{overflow-x:auto}
+.rows{display:grid;gap:6px;width:max-content;font-family:var(--mono)}
+.row{display:grid;grid-template-columns:170px auto;gap:12px;align-items:center}
+.row.line{border-top:2px solid var(--soft);padding-top:8px;margin-top:2px}
+.octets{display:flex;gap:12px}
+.octets div{display:flex}
+.bit{width:1.35em;padding:4px 0;text-align:center;font:inherit;line-height:1.5;background:var(--net-bg);color:var(--net);border:0;border-right:1px solid var(--bg);border-radius:0}
+.bit.h{background:var(--host-bg);color:var(--host)}
+.bit.s{background:var(--sub-bg);color:var(--sub)}
+.bit.o{background:var(--free);color:var(--soft)}
+button.bit{cursor:pointer}
+button.bit:hover{background:var(--net);color:var(--bg)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:10px}
+.legend .n{color:var(--net)} .legend .h{color:var(--host)} .legend .s{color:var(--sub)} .legend .o{color:var(--soft)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 32px;margin:12px 0 0}
+dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:9px 0}
+dt{color:var(--soft)}
+dd{margin:0;font-family:var(--mono);font-weight:600;text-align:right;overflow-wrap:anywhere}
+ol,ul{margin:0;padding-left:1.4em}
+li{padding:5px 0;overflow-wrap:anywhere}
+.note{border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:10px 14px;margin-top:14px}
+.map{display:flex;height:56px;border-radius:4px;overflow:hidden;background:var(--free)}
+.map div{min-width:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px 0;text-indent:8px;font-size:.9rem;border-right:1px solid var(--bg);color:#fff;background:#1c6fae}
+.map div:nth-child(even){background:#155788}
+.map div.tiny{padding:0}
+.map div.free{background:var(--free);color:var(--soft)}
+.map div.res{background:#a8481f}
+.ends{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);color:var(--soft);font-size:.9rem;margin-top:4px}
+table{border-collapse:collapse;width:100%;background:var(--panel)}
+th,td{padding:8px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--soft)}
+td{font-family:var(--mono)}
+td.t{font-family:var(--body)}
+.r{text-align:right}
+tr.pick td{background:var(--net-bg);color:var(--net);font-weight:600}
+[hidden]{display:none!important}
+@media (max-width:560px){form{grid-template-columns:1fr}h1{font-size:1.8rem}.row{grid-template-columns:1fr;gap:2px}.bit{width:1.15em}.rows{width:auto;gap:12px}.octets{display:grid;grid-template-columns:auto auto;justify-content:start;gap:3px 8px}}
+@media print{form{display:none}body{background:#fff}.map,.bit{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+form{grid-template-columns:minmax(0,4fr) minmax(0,1fr)}
+#ip{font-size:1.1rem}
+dl{grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr))}
+dt{white-space:nowrap}
+.groups{display:grid;gap:14px;font-family:var(--mono)}
+.groups>div{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;font-size:1.1rem}
+.groups p{grid-column:1/-1;margin:0;font-family:var(--body);font-size:1rem;max-width:none}
+.g{background:var(--net-bg);color:var(--net);text-align:center;padding:7px 2px;border-radius:3px}
+.g i{font-style:normal;color:var(--host);text-decoration:line-through}
+.g.z{background:var(--host-bg);color:var(--host)}
+.g .h{color:var(--host)} .g .m{color:var(--sub);text-decoration:underline}
+.g.plain{background:var(--panel);border:1px solid var(--line)}
+@media (max-width:560px){form{grid-template-columns:1fr}.groups>div{font-size:.8rem;gap:2px}.g{padding:6px 0}}
+</style>
+</head>
+<body>
+<main>
+  <h1>IPv6 Hesaplama</h1>
+  <p class="soft">IPv6 adresini uzun veya kısa yazın; araç kısaltır, açar, türünü ve ağını bulur.</p>
+
+  <form id="form" autocomplete="off">
+    <div>
+      <label for="ip">IPv6 adresi</label>
+      <input type="text" id="ip" value="2001:0db8:0000:0042:0000:0000:0000:0001" spellcheck="false" autocapitalize="none" aria-describedby="error">
+    </div>
+    <div>
+      <label for="prefix">Prefix</label>
+      <input type="text" id="prefix" value="/64" spellcheck="false" aria-describedby="error">
+    </div>
+  </form>
+  <p class="error" id="error" role="alert"></p>
+
+  <div id="result">
+    <h2>Sonuç</h2>
+    <p class="big" id="big"></p>
+    <dl id="facts"></dl>
+    <p class="note" id="note"></p>
+
+    <h2>Nasıl kısaltılır?</h2>
+    <div class="groups" id="short"></div>
+
+    <h2>Nasıl geri açılır?</h2>
+    <p id="expand"></p>
+
+    <h2>Ağ ve cihaz kısmı</h2>
+    <div class="groups" id="split"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</main>
+
+<script id="core">
+"use strict";
+/* Adresler 128 bitlik BigInt olarak tutulur. */
+const IPv6 = {
+  /* Geçerliyse {n}, değilse {error} döner */
+  parse(text){
+    let t = String(text).trim().toLowerCase();
+    if (!t) return {error: "Bir IPv6 adresi yazın, örneğin 2001:db8::1."};
+    if (t.includes("%")) return {error: "% işaretinden sonrası adresin parçası değil, bilgisayarınızdaki ağ kartını gösterir. Silip tekrar deneyin."};
+    const v4 = /^(.*:)(\d+\.\d+\.\d+\.\d+)$/.exec(t);           // ::ffff:192.168.1.1 yazımı
+    if (v4){
+      const o = v4[2].split(".");
+      if (o.some(x => !/^(0|[1-9]\d{0,2})$/.test(x) || +x > 255)) return {error: "Adresin sonundaki IPv4 bölümü geçerli değil."};
+      t = v4[1] + (o[0] * 256 + +o[1]).toString(16) + ":" + (o[2] * 256 + +o[3]).toString(16);
+    }
+    if (!t.includes(":")) return {error: "Bu bir IPv6 adresi değil. IPv6 grupları iki nokta (:) ile ayrılır."};
+    const bad = /[^0-9a-f:]/.exec(t);
+    if (bad) return {error: `“${bad[0]}” kullanılamaz. IPv6'da yalnızca 0–9, a–f ve iki nokta (:) bulunur.`};
+    if (t.includes(":::")) return {error: "Üç iki nokta (:::) yan yana gelemez."};
+    const halves = t.split("::");
+    if (halves.length > 2) return {error: "“::” yalnızca bir kez kullanılabilir. İki kez yazılırsa hangisinin kaç sıfır grubu olduğu bilinemez."};
+    const parts = halves.map(h => h === "" ? [] : h.split(":")), all = parts.flat();
+    if (all.includes("")) return {error: "Adres tek iki nokta (:) ile başlayamaz veya bitemez."};
+    const long = all.find(g => g.length > 4);
+    if (long) return {error: `“${long}” çok uzun. Bir grupta en fazla 4 karakter olur.`};
+    if (halves.length === 1 && all.length !== 8) return {error: `IPv6'da 8 grup olur, siz ${all.length} grup yazdınız.${all.length < 8 ? " Eksik gruplar sıfırsa yerlerine “::” koyun." : ""}`};
+    if (halves.length === 2 && all.length > 7) return {error: "“::” en az bir sıfır grubunun yerine geçer; burada boşluk kalmamış."};
+    const groups = halves.length === 1 ? all : [...parts[0], ...Array(8 - all.length).fill("0"), ...parts[1]];
+    return {n: groups.reduce((s, g) => s * 65536n + BigInt("0x" + g), 0n)};
+  },
+  parsePrefix(text){
+    const m = /^\s*\/?\s*(\d{1,3})\s*$/.exec(text);
+    return m && +m[1] <= 128 ? +m[1] : null;
+  },
+  groups(n){ return n.toString(16).padStart(32, "0").match(/.{4}/g); },
+  full(n){ return IPv6.groups(n).join(":"); },
+  /* "::" yapılacak bölüm: en az iki gruplu en uzun sıfır dizisi, eşitlikte ilki (RFC 5952) */
+  zeroRun(n){
+    const g = IPv6.groups(n);
+    let best = null, others = 0;
+    for (let i = 0; i < 8; i++){
+      let j = i;
+      while (j < 8 && g[j] === "0000") j++;
+      if (j - i >= 2){ others++; if (!best || j - i > best.length) best = {start: i, length: j - i}; }
+      if (j > i) i = j;
+    }
+    return best && {...best, others: others - 1};
+  },
+  short(n){
+    const g = IPv6.groups(n).map(x => x.replace(/^0{1,3}/, "")), z = IPv6.zeroRun(n);
+    return z ? g.slice(0, z.start).join(":") + "::" + g.slice(z.start + z.length).join(":") : g.join(":");
+  },
+  subnet(n, prefix){
+    const total = 2n ** BigInt(128 - prefix), network = n / total * total;
+    return {prefix, total, network, last: network + total - 1n};
+  }
+};
+
+// Özelden genele sıralı: ilk eşleşen kazanır.
+const KINDS = [
+  ["::", 128, "Belirtilmemiş adres", "“Henüz adresim yok” anlamına gelir. Bir cihaza atanmaz."],
+  ["::1", 128, "Loopback", "Cihazın kendisidir. IPv4'teki 127.0.0.1'in karşılığı."],
+  ["::ffff:0:0", 96, "IPv4-mapped", "Bir IPv4 adresinin IPv6 yazımıyla gösterilmesidir; programlar kendi içinde kullanır."],
+  ["64:ff9b::", 96, "NAT64", "Yalnızca IPv6 kullanan cihazların IPv4 sunuculara ulaşması için kullanılır."],
+  ["2001:db8::", 32, "Belgeleme", "Kitaplarda ve örneklerde kullanılmak için ayrılmıştır, internette çalışmaz."],
+  ["3fff::", 20, "Belgeleme", "Kitaplarda ve örneklerde kullanılmak için ayrılmıştır, internette çalışmaz."],
+  ["2001::", 32, "Teredo (tarihsel)", "Eski bir IPv6 tünelleme yöntemine aittir."],
+  ["2002::", 16, "6to4 (tarihsel)", "Eski bir IPv6 tünelleme yöntemine aittir."],
+  ["fe80::", 10, "Link-Local", "Yalnızca aynı ağ içinde geçerlidir, router'dan dışarı çıkamaz. Her cihazda otomatik oluşur."],
+  ["fc00::", 7, "Unique Local", "Özel ağlarda kullanılır. IPv4'teki 192.168.x.x gibi adreslerin karşılığı."],
+  ["ff00::", 8, "Multicast", "Tek bir cihazı değil, bir grubu gösterir. IPv4'teki broadcast'in yerini almıştır."],
+  ["2000::", 3, "Global Unicast", "İnternette kullanılan genel adrestir. IPv4'teki public IP'nin karşılığı."]
+];
+function kindOf(n){
+  const hit = KINDS.find(([net, p]) => IPv6.subnet(n, p).network === IPv6.parse(net).n);
+  return hit ? {name: hit[2], text: hit[3], range: hit[0] + "/" + hit[1]} : {name: "Rezerve", text: "Bu aralık şu an genel kullanıma açık değil.", range: "–"};
+}
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const num = n => n.toLocaleString("tr-TR");
+const sup = n => String(n).replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function fail(message, id){
+  $("error").textContent = message;
+  $("result").hidden = !!message;
+  document.querySelectorAll("[aria-invalid]").forEach(e => e.removeAttribute("aria-invalid"));
+  if (id) $(id).setAttribute("aria-invalid", "true");
+}
+document.addEventListener("submit", e => e.preventDefault());
+
+function row(title, cells){
+  const d = el("div"); d.append(el("p", title), ...cells); return d;
+}
+function update(){
+  const typed = $("ip").value, slash = typed.indexOf("/"), focused = document.activeElement === $("prefix");
+  if (slash >= 0 && !focused) $("prefix").value = "/" + typed.slice(slash + 1).trim();      // "adres/64" yapıştırılırsa
+  const a = IPv6.parse(slash >= 0 ? typed.slice(0, slash) : typed);
+  if (a.error) return fail(a.error, "ip");
+  const prefix = IPv6.parsePrefix($("prefix").value);
+  if (prefix === null) return fail("Prefix 0 ile 128 arasında olmalı, örneğin /64.", "prefix");
+  fail("", null);
+
+  const n = a.n, g = IPv6.groups(n), s = IPv6.subnet(n, prefix), z = IPv6.zeroRun(n), short = IPv6.short(n), kind = kindOf(n);
+  $("big").textContent = short;
+  const list = [["Adres türü", kind.name], ["Türün bloğu", kind.range], ["Uzun hali", IPv6.full(n)],
+    ["Ağ", IPv6.short(s.network) + "/" + prefix], ["İlk adres", IPv6.short(s.network)], ["Son adres", IPv6.short(s.last)],
+    ["Adres sayısı", prefix > 88 ? num(s.total) : "2" + sup(128 - prefix)]];
+  if (prefix < 64) list.push(["İçindeki /64 ağ sayısı", 64 - prefix > 40 ? "2" + sup(64 - prefix) : num(2 ** (64 - prefix))]);
+  $("facts").replaceChildren(...list.map(([k, v]) => { const d = el("div"); d.append(el("dt", k), el("dd", v)); return d; }));
+  $("note").textContent = kind.text;
+
+  // Kural 1 ve Kural 2
+  const inRun = i => z && i >= z.start && i < z.start + z.length;
+  const first = g.map(x => {
+    const c = el("span", undefined, "g"), cut = /^0{0,3}/.exec(x)[0];
+    c.append(...(cut ? [el("i", cut)] : []), x.slice(cut.length)); return c;
+  });
+  const second = g.map((x, i) => el("span", x.replace(/^0{1,3}/, ""), "g" + (inRun(i) ? " z" : "")));
+  const rows = [row("Kural 1: Her gruptaki baştaki sıfırları silin. Grup tamamen sıfırsa bir tane 0 kalır.", first)];
+  if (z){
+    const third = [];
+    for (let i = 0; i < 8; i++){
+      if (i === z.start){ const c = el("span", "::", "g z"); c.style.gridColumn = "span " + z.length; third.push(c); }
+      else if (!inRun(i)) third.push(el("span", g[i].replace(/^0{1,3}/, ""), "g"));
+    }
+    rows.push(row(`Kural 2: Yan yana sıfır gruplarını (turuncu, ${z.length} grup) “::” ile gösterin.${z.others ? " “::” yalnızca bir kez kullanılabildiği için en uzun dizi, eşitlik varsa ilk dizi seçilir; diğeri 0 olarak kalır." : ""}`, second), row("Sonuç: " + short, third));
+  } else rows.push(row("Kural 2: Yan yana en az iki sıfır grubu yok, bu yüzden “::” kullanılmaz.", second));
+  $("short").replaceChildren(...rows);
+
+  $("expand").textContent = z
+    ? `${short} içinde ${8 - z.length} grup yazılı. IPv6'da 8 grup vardır: 8 − ${8 - z.length} = ${z.length}. Demek ki “::” yerine ${z.length} tane 0000 gelir. Sonra her grubu baştan sıfırla 4 karaktere tamamlayın.`
+    : "8 grubun hepsi yazılı. Her grubu baştan sıfırla 4 karaktere tamamlamak yeterli.";
+
+  // Her hex karakteri 4 bittir: prefix karakterin ortasında bitebilir
+  const cells = g.map((x, i) => {
+    const c = el("span", undefined, "g plain");
+    c.append(...[...x].map((h, j) => { const bit = (i * 4 + j) * 4; return el("span", h, bit + 4 <= prefix ? "" : bit >= prefix ? "h" : "m"); }));
+    return c;
+  });
+  $("split").replaceChildren(row(`Her hex karakteri 4 bittir: /${prefix} → ilk ${num(prefix / 4)} karakter ağı gösterir.`, cells));
+  $("legend").replaceChildren(el("b", prefix + " ağ biti", "n"), el("b", 128 - prefix + " cihaz biti", "h"), ...(prefix % 4 ? [el("b", "Altı çizili karakter ikiye bölünüyor", "s")] : []));
+}
+$("ip").addEventListener("input", update);
+$("ip").addEventListener("change", () => {
+  const i = $("ip").value.indexOf("/");
+  if (i >= 0){ $("ip").value = $("ip").value.slice(0, i).trim(); update(); }
+});
+$("prefix").addEventListener("input", update);
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sayı Dönüştürücü — Network for Humanity</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#fdf5f4; --panel:#fff; --ink:#383234; --soft:#6f6468; --line:#e6d8d7; --free:#ecdfde;
+  --net:#1c6fae; --net-bg:#e3eef7; --host:#a8481f; --host-bg:#f9e8df; --sub:#3f6b1f; --sub-bg:#e6f0dc; --err:#a31621;
+  --head:"Bahnschrift","DIN Alternate","Arial Narrow",sans-serif;
+  --body:"Segoe UI",system-ui,sans-serif;
+  --mono:Consolas,"Cascadia Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1618; --panel:#241f21; --ink:#efe7e7; --soft:#b3a6a9; --line:#40373a; --free:#40373a;
+  --net:#79b8ea; --net-bg:#1d3244; --host:#eb9a74; --host-bg:#44291d; --sub:#a5d07f; --sub-bg:#2a3a1d; --err:#ff8f8f;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+main{max-width:1000px;margin:0 auto;padding:32px 16px 64px}
+h1,h2{font-family:var(--head);line-height:1.15;margin:0}
+h1{font-size:2.2rem;color:var(--net)}
+h2{font-size:1.35rem;margin:40px 0 12px}
+p{margin:6px 0 0;max-width:68ch}
+.soft{color:var(--soft)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+label{display:block;font-weight:600;margin-bottom:4px}
+input,select,textarea{font:1.25rem var(--mono);width:100%;color:inherit;background:var(--panel);border:1px solid var(--soft);border-radius:4px;padding:10px 12px}
+textarea{display:block;line-height:1.5;resize:vertical}
+input[type=range]{padding:0;accent-color:var(--net);border:0;background:none}
+[aria-invalid=true]{border-color:var(--err);outline:1px solid var(--err)}
+:focus-visible{outline:3px solid var(--net);outline-offset:2px}
+.wide{grid-column:1/-1}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px}
+.error{color:var(--err);font-weight:600;min-height:1.6em;margin:8px 0 0}
+.big{font:600 1.6rem var(--mono);color:var(--net);margin:0;max-width:none;overflow-wrap:anywhere}
+.big.bad{color:var(--host)}
+.scroll{overflow-x:auto}
+.rows{display:grid;gap:6px;width:max-content;font-family:var(--mono)}
+.row{display:grid;grid-template-columns:170px auto;gap:12px;align-items:center}
+.row.line{border-top:2px solid var(--soft);padding-top:8px;margin-top:2px}
+.octets{display:flex;gap:12px}
+.octets div{display:flex}
+.bit{width:1.35em;padding:4px 0;text-align:center;font:inherit;line-height:1.5;background:var(--net-bg);color:var(--net);border:0;border-right:1px solid var(--bg);border-radius:0}
+.bit.h{background:var(--host-bg);color:var(--host)}
+.bit.s{background:var(--sub-bg);color:var(--sub)}
+.bit.o{background:var(--free);color:var(--soft)}
+button.bit{cursor:pointer}
+button.bit:hover{background:var(--net);color:var(--bg)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:10px}
+.legend .n{color:var(--net)} .legend .h{color:var(--host)} .legend .s{color:var(--sub)} .legend .o{color:var(--soft)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 32px;margin:12px 0 0}
+dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:9px 0}
+dt{color:var(--soft)}
+dd{margin:0;font-family:var(--mono);font-weight:600;text-align:right;overflow-wrap:anywhere}
+ol,ul{margin:0;padding-left:1.4em}
+li{padding:5px 0;overflow-wrap:anywhere}
+.note{border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:10px 14px;margin-top:14px}
+.map{display:flex;height:56px;border-radius:4px;overflow:hidden;background:var(--free)}
+.map div{min-width:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px 0;text-indent:8px;font-size:.9rem;border-right:1px solid var(--bg);color:#fff;background:#1c6fae}
+.map div:nth-child(even){background:#155788}
+.map div.tiny{padding:0}
+.map div.free{background:var(--free);color:var(--soft)}
+.map div.res{background:#a8481f}
+.ends{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);color:var(--soft);font-size:.9rem;margin-top:4px}
+table{border-collapse:collapse;width:100%;background:var(--panel)}
+th,td{padding:8px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--soft)}
+td{font-family:var(--mono)}
+td.t{font-family:var(--body)}
+.r{text-align:right}
+tr.pick td{background:var(--net-bg);color:var(--net);font-weight:600}
+[hidden]{display:none!important}
+@media (max-width:560px){form{grid-template-columns:1fr}h1{font-size:1.8rem}.row{grid-template-columns:1fr;gap:2px}.bit{width:1.15em}.rows{width:auto;gap:12px}.octets{display:grid;grid-template-columns:auto auto;justify-content:start;gap:3px 8px}}
+@media print{form{display:none}body{background:#fff}.map,.bit{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+#form{grid-template-columns:repeat(3,minmax(0,1fr))}
+.nibbles{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--mono)}
+.nibble{display:grid;grid-template-columns:repeat(4,3.4em);gap:3px;text-align:center}
+.nibble small{color:var(--soft);font-size:.85rem}
+.nibble button{font:600 1.4rem var(--mono);padding:8px 0;border:1px solid var(--line);border-radius:4px;background:var(--free);color:var(--soft);cursor:pointer}
+.nibble button[aria-pressed=true]{background:var(--net-bg);color:var(--net);border-color:var(--net)}
+.nibble button:hover{border-color:var(--ink)}
+.nibble b{grid-column:1/-1;border-top:2px solid var(--soft);padding-top:4px;margin-top:3px;font-size:1.2rem;color:var(--sub)}
+.sum{font:600 1.15rem var(--mono);max-width:none;overflow-wrap:anywhere}
+td.yes{color:var(--net);font-weight:600}
+@media (max-width:560px){#form{grid-template-columns:1fr}.nibble{grid-template-columns:repeat(4,minmax(0,1fr));width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Sayı Dönüştürücü</h1>
+  <p class="soft">Üç kutudan birine yazın, diğerleri kendiliğinden değişsin. İsterseniz bitlere tıklayarak sayıyı kendiniz kurun.</p>
+
+  <form id="form" autocomplete="off">
+    <div>
+      <label for="dec">Decimal (onluk)</label>
+      <input type="text" id="dec" inputmode="numeric" spellcheck="false" aria-describedby="error">
+    </div>
+    <div>
+      <label for="bin">Binary (ikilik)</label>
+      <input type="text" id="bin" inputmode="numeric" spellcheck="false" aria-describedby="error">
+    </div>
+    <div>
+      <label for="hex">Hexadecimal (onaltılık)</label>
+      <input type="text" id="hex" spellcheck="false" autocapitalize="characters" aria-describedby="error">
+    </div>
+    <div>
+      <label for="width">Uzunluk</label>
+      <select id="width"><option value="8">8 bit (oktet)</option><option value="16">16 bit (hextet, port)</option></select>
+    </div>
+  </form>
+  <p class="error" id="error" role="alert"></p>
+
+  <div id="result">
+    <h2>Bitler</h2>
+    <div class="nibbles" id="bits"></div>
+    <p class="soft">Üstte her bitin değeri, altta her dört bitin hex karşılığı. Mavi bitler 1, gri bitler 0.</p>
+    <p class="note" id="note" hidden></p>
+
+    <h2>Binary → Decimal: 1 olan bitleri al topla</h2>
+    <p class="sum" id="sum"></p>
+
+    <h2>Decimal → Binary: kutuda varsa 1, yoksa 0</h2>
+    <div class="scroll"><table>
+      <thead><tr><th class="r">Bit değeri</th><th class="r">Kutudaki sayı</th><th>Bu değer var mı?</th><th>Bit</th><th class="r">Kutuda kalan</th></tr></thead>
+      <tbody id="box"></tbody>
+    </table></div>
+
+    <h2>Binary ↔ Hex: dört bit, bir hex karakteri</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>4 bit</th><th class="r">Decimal</th><th>Hex</th><th>Hex → Decimal kontrolü</th></tr></thead>
+      <tbody id="nib"></tbody>
+      <tfoot><tr><th colspan="3">Toplam</th><td id="total"></td></tr></tfoot>
+    </table></div>
+  </div>
+</main>
+
+<script id="core">
+"use strict";
+/* 0 – 65535 arası sayılar. Geçersiz metin null döner. */
+const Num = {
+  MAX: 65535,
+  parse: {
+    dec(t){ t = t.trim(); return /^\d{1,9}$/.test(t) && +t <= Num.MAX ? +t : null; },
+    bin(t){ t = t.replace(/\s/g, ""); return /^[01]{1,16}$/.test(t) ? parseInt(t, 2) : null; },
+    hex(t){ t = t.trim().replace(/^0x/i, ""); return /^[0-9a-f]{1,4}$/i.test(t) ? parseInt(t, 16) : null; }
+  },
+  bits(n, width){ return n.toString(2).padStart(width, "0"); },
+  hex(n, width){ return n.toString(16).toUpperCase().padStart(width / 4, "0"); },
+  /* "Kutuda varsa 1, yoksa 0": en büyük bit değerinden başlayıp çıkararak ilerler */
+  box(n, width){
+    const rows = [];
+    for (let i = width - 1; i >= 0; i--){
+      const value = 2 ** i, has = n >= value, left = has ? n - value : n;
+      rows.push({value, before: n, has, left});
+      n = left;
+    }
+    return rows;
+  }
+};
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const num = n => n.toLocaleString("tr-TR");
+const sup = n => String(n).replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function fail(message, id){
+  $("error").textContent = message;
+  $("result").hidden = !!message;
+  document.querySelectorAll("[aria-invalid]").forEach(e => e.removeAttribute("aria-invalid"));
+  if (id) $(id).setAttribute("aria-invalid", "true");
+}
+document.addEventListener("submit", e => e.preventDefault());
+
+const MESSAGE = {
+  dec: "Decimal kutusuna 0 ile 65535 arasında bir tam sayı yazın (nokta kullanmadan).",
+  bin: "Binary kutusuna yalnızca 0 ve 1 yazın, en fazla 16 basamak.",
+  hex: "Hex kutusuna yalnızca 0–9 ve A–F yazın, en fazla 4 karakter."
+};
+let value = 163;
+
+function show(source){
+  fail("", null);
+  const asked = +$("width").value, width = value > 255 ? 16 : asked, bits = Num.bits(value, width), hex = Num.hex(value, width);
+  const text = {dec: String(value), bin: bits.match(/.{4}/g).join(" "), hex};
+  for (const id in text) if (id !== source) $(id).value = text[id];        // yazılan kutuya dokunma
+  $("note").textContent = width === asked ? "" : `${value}, 8 bite sığmaz: 8 bitte en büyük sayı 255'tir. Bu yüzden 16 bit gösteriliyor.`;
+  $("note").hidden = width === asked;
+
+  const focus = [...$("bits").querySelectorAll("button")].indexOf(document.activeElement);
+  $("bits").replaceChildren(...hex.split("").map((h, k) => {
+    const box = el("div", undefined, "nibble"), at = [0, 1, 2, 3].map(j => width - 1 - (k * 4 + j));
+    box.append(...at.map(p => el("small", String(2 ** p))), ...at.map(p => {
+      const on = bits[width - 1 - p] === "1", b = el("button", on ? "1" : "0");
+      b.type = "button"; b.title = "2" + sup(p) + " = " + 2 ** p;
+      b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", `${2 ** p} değerindeki bit`);
+      b.addEventListener("click", () => { value += on ? -(2 ** p) : 2 ** p; show(); });
+      return b;
+    }), el("b", h));
+    return box;
+  }));
+  const buttons = $("bits").querySelectorAll("button");
+  if (focus >= 0 && buttons[focus]) buttons[focus].focus();
+
+  const ones = [...bits].flatMap((b, i) => b === "1" ? [width - 1 - i] : []);
+  $("sum").textContent = ones.length === 0 ? "Hiç 1 yok → 0"
+    : `${ones.map(p => "2" + sup(p)).join(" + ")} → ${ones.map(p => 2 ** p).join(" + ")}${ones.length > 1 ? " = " + value : ""}`;
+
+  $("box").replaceChildren(...Num.box(value, width).map(r => {
+    const tr = el("tr");
+    tr.append(el("td", String(r.value), "r"), el("td", String(r.before), "r"), el("td", r.has ? `Var: ${r.before} − ${r.value}` : "Yok", r.has ? "yes" : ""),
+      el("td", r.has ? "1" : "0", r.has ? "yes" : ""), el("td", String(r.left), "r"));
+    return tr;
+  }));
+  $("nib").replaceChildren(...hex.split("").map((h, k) => {
+    const tr = el("tr"), n = parseInt(h, 16), p = hex.length - 1 - k;
+    tr.append(el("td", bits.slice(k * 4, k * 4 + 4)), el("td", String(n), "r"), el("td", h, "yes"), el("td", `${n} × 16${sup(p)} = ${n * 16 ** p}`));
+    return tr;
+  }));
+  $("total").textContent = String(value);
+}
+for (const id of ["dec", "bin", "hex"]){
+  $(id).addEventListener("input", () => {
+    const n = Num.parse[id]($(id).value);
+    if (n === null) return fail(MESSAGE[id], id);
+    value = n; show(id);
+  });
+  $(id).addEventListener("change", () => { if (!$("error").textContent) show(); });
+}
+$("width").addEventListener("change", () => show());
+show();
+</script>
+</body>
+</html>
