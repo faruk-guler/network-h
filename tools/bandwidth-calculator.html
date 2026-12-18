@@ -88,7 +88,8 @@ tr.pick td{background:var(--net-bg);color:var(--net);font-weight:600}
     <div>
       <label for="size">Dosya boyutu</label>
       <div class="pair"><input type="text" id="size" value="50" inputmode="decimal" aria-describedby="error">
-      <select id="sizeUnit" aria-label="Boyut birimi"><option value="1e3">KB</option><option value="1e6">MB</option><option value="1e9" selected>GB</option><option value="1e12">TB</option></select></div>
+      <select id="sizeUnit" aria-label="Boyut birimi"><optgroup label="1000 katları"><option value="1e3">KB</option><option value="1e6">MB</option><option value="1e9" selected>GB</option><option value="1e12">TB</option></optgroup><optgroup label="1024 katları (Windows)"><option value="1024">KiB</option><option value="1048576">MiB</option><option value="1073741824">GiB</option><option value="1099511627776">TiB</option></optgroup></select></div>
+      <p class="soft">Boyutu Windows'ta gördüyseniz KiB, MiB, GiB veya TiB seçin: Windows “GB” yazar ama 1024 katlarıyla hesaplar.</p>
     </div>
     <div>
       <label for="speed">Hız (indirme veya yükleme)</label>
@@ -121,7 +122,7 @@ tr.pick td{background:var(--net-bg);color:var(--net);font-weight:600}
 
 <script id="core">
 "use strict";
-/* 1 KB = 1000 Byte, 1 Mbps = 1.000.000 bit/saniye */
+/* 1 KB = 1000 Byte, 1 KiB = 1024 Byte, 1 Mbps = 1.000.000 bit/saniye */
 function seconds(bytes, bitsPerSecond, loadPercent){
   return bytes * 8 * (100 + loadPercent) / 100 / bitsPerSecond;
 }
@@ -186,10 +187,12 @@ function update(){
   fail("", null);
   const file = size * $("sizeUnit").value, bps = speed * $("speedUnit").value, load = +$("load").value;
   const s = seconds(file, bps, load), sent = file * 8 * (100 + load) / 100;
+  const unit = $("sizeUnit").selectedOptions[0].text, binary = unit.includes("i"), typed = `${dec(size)} ${unit}`;   // KiB, MiB, GiB, TiB
   $("big").textContent = duration(s);
-  facts([["Dosya", `${bytes(file)} = ${bits(file * 8)}`], ["Hız", `${rate(bps)} = ${bytes(bps / 8)}/s`]]);
+  facts([["Dosya", `${binary ? typed + " = " : ""}${bytes(file)} = ${bits(file * 8)}`], ["Hız", `${rate(bps)} = ${bytes(bps / 8)}/s`]]);
   note("Bu, hattın tamamını bu aktarım kullanırsa geçen süredir. Wi-Fi kalitesi, sunucu hızı ve aynı hattaki diğer cihazlar süreyi uzatır.");
-  steps([`Byte'ı bit'e çevirin (× 8): ${bytes(file)} × 8 = ${bits(file * 8)}`,
+  steps([...(binary ? [`1024 katını 1000 katına çevirin: ${typed} = ${dec(size)} × ${(+$("sizeUnit").value).toLocaleString("tr-TR")} Byte = ${bytes(file)}`] : []),
+    `Byte'ı bit'e çevirin (× 8): ${bytes(file)} × 8 = ${bits(file * 8)}`,
     ...(load ? [`Başlık yükünü ekleyin: ${bits(file * 8)} × ${dec(1 + load / 100)} = ${bits(sent)}`] : []),
     `Hıza bölün: ${bits(sent)} ÷ ${rate(bps)} = ${s < 1 ? duration(s) : dec(s) + " saniye"}${s >= 60 ? " ≈ " + duration(s) : ""}`]);
 

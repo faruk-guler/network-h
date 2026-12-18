@@ -189,6 +189,7 @@ const KINDS = [
   ["::1", 128, "Loopback", "Cihazın kendisidir. IPv4'teki 127.0.0.1'in karşılığı."],
   ["::ffff:0:0", 96, "IPv4-mapped", "Bir IPv4 adresinin IPv6 yazımıyla gösterilmesidir; programlar kendi içinde kullanır."],
   ["64:ff9b::", 96, "NAT64", "Yalnızca IPv6 kullanan cihazların IPv4 sunuculara ulaşması için kullanılır."],
+  ["100::", 64, "Discard-Only", "Buraya gönderilen trafik bilerek çöpe atılır. Örneğin saldırı trafiğini yok etmek için kullanılır."],
   ["2001:db8::", 32, "Belgeleme", "Kitaplarda ve örneklerde kullanılmak için ayrılmıştır, internette çalışmaz."],
   ["3fff::", 20, "Belgeleme", "Kitaplarda ve örneklerde kullanılmak için ayrılmıştır, internette çalışmaz."],
   ["2001::", 32, "Teredo (tarihsel)", "Eski bir IPv6 tünelleme yöntemine aittir."],

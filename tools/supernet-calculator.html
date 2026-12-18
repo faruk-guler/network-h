@@ -277,9 +277,9 @@ function update(){
   $("big").textContent = cidr(r);
   facts([["Subnet mask", IPv4.text(IPv4.mask(r.prefix))], ["İlk adres", IPv4.text(r.network)], ["Son adres", IPv4.text(r.last)],
     ["Toplam IP", num(r.total)], ["Yazılan ağ sayısı", num(nets.length)], ["Fazladan kapsanan IP", num(extra)]]);
-  const fixed = nets.find(n => n.ip !== n.network);
+  const fixed = nets.filter(n => n.ip !== n.network).map(n => `${IPv4.text(n.ip)}/${n.prefix} bir ağ adresi değil; ${cidr(n)} olarak hesaplandı.`);
   note([extra ? `Dikkat: özet ağ, listenizde olmayan ${num(extra)} adresi de kapsıyor. Bu adresler sizin değilse onların trafiği de size yönlenebilir.` : "",
-    fixed ? `${IPv4.text(fixed.ip)}/${fixed.prefix} bir ağ adresi değil; ${cidr(fixed)} olarak hesaplandı.` : ""].filter(Boolean).join(" "));
+    ...fixed].filter(Boolean).join(" "));
 
   const all = [...used.map(u => ({...u, own: true})), ...gaps].sort((a, b) => a.start - b.start);
   map(all.map(a => ({total: a.end - a.start + 1, cls: a.own ? "" : "res", label: a.own ? "Listenizde" : "Fazladan"})), r.total);

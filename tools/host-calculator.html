@@ -80,7 +80,7 @@ tr.pick td{background:var(--net-bg);color:var(--net);font-weight:600}
 <body>
 <main>
   <h1>Cihaz Sayısından Subnet Bulma</h1>
-  <p class="soft">Kaç cihaz bağlanacağını yazın; yetecek en küçük subnet bulunur.</p>
+  <p class="soft">Kaç cihaz bağlanacağını yazın; yetecek en küçük subnet bulunur. Router (gateway) da bir IP kullanır, onu da sayıya katın.</p>
 
   <form id="form" autocomplete="off">
     <div>
@@ -236,7 +236,7 @@ function update(){
   legend([p + " ağ biti", "n"], [b + " host biti", "h"]);
   $("big").textContent = `/${p} → ${IPv4.text(IPv4.mask(p))}`;
   facts([["Toplam IP", num(s.total)], ["Kullanılabilir IP", num(s.usable)], ["Sizin cihazlarınız", num(hosts)], ["Boş kalan", num(spare)]]);
-  note(hosts === 2 ? "Yalnızca iki router'ı bağlıyorsanız /31 de yeter (RFC 3021)." : spare === 0 ? "Tam sınırda: yeni bir cihaza yer kalmıyor. Büyüme bekliyorsanız bir büyüğünü seçin." : "");
+  note(hosts === 2 ? "Yalnızca iki router'ı bağlıyorsanız /31 de yeter (RFC 3021). İki cihazın yanında bir de router varsa 3 yazın." : spare === 0 ? "Tam sınırda: boş adres kalmıyor. Router'ı (gateway) saymadıysanız veya büyüme bekliyorsanız bir büyüğünü seçin." : "");
 
   map([{total: hosts, label: "Cihazlar"}, {total: 2, cls: "res", label: "Ayrılan 2 adres"}, ...(spare ? [{total: spare, cls: "free", label: "Boş"}] : [])], s.total);
   $("from").textContent = "0"; $("to").textContent = num(s.total) + " adres";

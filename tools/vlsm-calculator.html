@@ -51,6 +51,8 @@ td:first-child{font-family:var(--body);font-weight:600;max-width:220px;overflow:
 tbody tr:last-child td{border-bottom:0}
 .chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;margin-right:8px}
 .r{text-align:right}
+ol{margin:0;padding-left:1.4em}
+li{padding:5px 0;overflow-wrap:anywhere}
 #free{font-family:var(--mono);margin:0;padding-left:1.2em}
 [hidden]{display:none!important}
 @media (max-width:560px){h1{font-size:1.8rem}.need{grid-template-columns:minmax(0,1fr) 84px auto}}
@@ -60,7 +62,7 @@ tbody tr:last-child td{border-bottom:0}
 <body>
 <main>
   <h1>VLSM Hesaplama</h1>
-  <p class="soft">Elinizdeki ağı ve her bölümün cihaz sayısını yazın. Araç, büyükten küçüğe sıralayıp her bölüme yetecek en küçük alt ağı verir.</p>
+  <p class="soft">Elinizdeki ağı ve her bölümün cihaz sayısını yazın. Araç, büyükten küçüğe sıralayıp her bölüme yetecek en küçük alt ağı verir. Her bölümde router (gateway) da bir IP kullanır, onu da sayıya katın.</p>
 
   <form id="form" autocomplete="off">
     <label for="base">Elinizdeki ağ</label>
@@ -85,6 +87,10 @@ tbody tr:last-child td{border-bottom:0}
       <thead><tr><th>Bölüm</th><th class="r">Cihaz</th><th>Ağ adresi</th><th>Subnet mask</th><th>Kullanılabilir aralık</th><th>Broadcast</th><th class="r">Kullanılabilir</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
+    <p id="tight" hidden></p>
+
+    <h2>Adım adım çözüm</h2>
+    <ol id="steps"></ol>
 
     <h2>Boş kalan bloklar</h2>
     <p id="noFree">Boş blok kalmadı; ağın tamamı dağıtıldı.</p>
@@ -170,6 +176,7 @@ function vlsm(network, prefix, needs){
 "use strict";
 const $ = id => document.getElementById(id);
 const num = n => n.toLocaleString("tr-TR");
+const sup = n => String(n).replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
 const COLORS = ["#1c6fae", "#a8481f", "#4a7327", "#7a4fa3", "#7d5a00", "#0c726f", "#a8336a", "#55606b"];
 const START = [["Yazılım", 100], ["Satış", 50], ["Muhasebe", 25], ["Sunucular", 10], ["Müdürlük", 5]];
 const MAX_HOSTS = 2 ** 32 - 2;
@@ -269,9 +276,25 @@ function draw(r){
       el("td", num(s.usable), "r"));
     return tr;
   }));
+  const tight = rows.filter(s => s.usable === s.hosts).map(s => s.name);
+  $("tight").textContent = `Tam sınırda, boş adres kalmıyor: ${tight.join(", ")}. Router'ı (gateway) saymadıysanız cihaz sayısını 1 artırın.`;
+  $("tight").hidden = !tight.length;
+  drawSteps(r);
   $("noFree").hidden = free.length > 0;
   $("free").replaceChildren(...free.map(s =>
     el("li", `${IPv4.text(s.network)}/${s.prefix}  (${IPv4.text(s.network)} – ${IPv4.text(s.last)}, ${num(s.total)} adres)`)));
+}
+
+function drawSteps({base, rows}){
+  $("steps").replaceChildren(...[
+    `Bölümleri büyükten küçüğe sıralayın: ${rows.map(s => `${s.name} (${num(s.hosts)})`).join(", ")}. Böylece her blok kendi büyüklüğünün katında başlar, arada boşluk oluşmaz.`,
+    "Her bölüm için network ve broadcast adına 2 ekleyin, yeten en küçük ikinin kuvvetini bulun ve bloğu sıradaki boş adrese yerleştirin:",
+    ...rows.map(s => {
+      const bits = 32 - s.prefix;
+      return `${s.name}: ${num(s.hosts)} + 2 = ${num(s.hosts + 2)} → 2${sup(bits)} = ${num(s.total)} adres → 32 − ${bits} = /${s.prefix} → ${IPv4.text(s.network)}/${s.prefix}. ` +
+        (s.last === base.last ? "Ağ burada doldu." : `Sıradaki boş adres: ${IPv4.text(s.last + 1)}`);
+    })
+  ].map(t => el("li", t)));
 }
 
 $("form").addEventListener("input", update);
