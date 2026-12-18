@@ -33,7 +33,7 @@ Bir subnet içindeki son IP adresi broadcast adresidir, bu adrese gönderilen pa
 ## Directed Broadcast Adresler
 
 - Belirli Bir Network'te Bulunan Tüm Cihazlara Veri Göndermek İçin Kullanılır
-- IP Adresinin Kullanıcı İçin Ayrılmış Oktetlerinde Tüm Bitleri Binary "1" Yapılarak Elde Edilir.
+- IP Adresinin Kullanıcı İçin Ayrılmış (Host) Bitlerinin Tamamı Binary "1" Yapılarak Elde Edilir.
 
 **Network:** `172.16.0.0/16`
 

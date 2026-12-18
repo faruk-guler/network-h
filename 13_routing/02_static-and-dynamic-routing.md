@@ -73,7 +73,7 @@ A → B → C → D → ...  (her ok = 1 hop)
 
 ```
 Router-A, tüm ağın haritasını çıkarır.
-En kısa yolu (en yüksek bant genişliğine sahip yolu) seçer.
+En kısa yolu (toplam maliyeti en düşük yolu) seçer. Hızlı hattın maliyeti düşüktür.
 Hat koparsa saniyeler içinde alternatif yolu hesaplar.
 ```
 

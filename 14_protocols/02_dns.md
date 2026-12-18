@@ -83,7 +83,7 @@ DNS sorguları her seferinde tüm hiyerarşiyi dolaşmaz. Çözümlenen kayıtla
 | **Google** | `8.8.8.8` | `8.8.4.4` | Hızlı, güvenilir |
 | **Cloudflare** | `1.1.1.1` | `1.0.0.1` | Gizlilik odaklı, hızlı |
 | **Quad9** | `9.9.9.9` | `149.112.112.112` | Zararlı siteleri filtreler |
-| **OpenDNS** | `208.67.222.222` | `208.67.220.220` | Aile koruma filtresi var |
+| **OpenDNS** | `208.67.222.222` | `208.67.220.220` | Aile filtresi ayrı adreste: `208.67.222.123` |
 
 > 💡 ISP'nizin DNS sunucusu yavaş veya sorunluysa, yukarıdaki genel DNS sunucularından birini kullanabilirsiniz. Cihazınızın veya modeminizin ağ ayarlarından değiştirilebilir.
 

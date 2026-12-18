@@ -97,7 +97,7 @@ access-list 10 permit host 192.168.1.5
                          ──── eşdeğeri ────
 access-list 10 permit 192.168.1.5 0.0.0.0
                                    ───────
-                                   Hiçbir bite dokunma = tek IP
+                                   Her bit eşleşmeli = tek IP
 ```
 
 ### 📌 Tüm IP'ler İçin Wildcard
