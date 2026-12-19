@@ -6,7 +6,7 @@
 
 **Network (Ağ)**, iki veya daha fazla cihazın **veri paylaşmak** için birbirine bağlandığı yapıdır. İnternet, dünyanın en büyük ağıdır!
 
-<img src="images/book-cover.png" alt="Network for Humanity — kitap kapağı" width="280" height="420">
+<img src="images/book-cover.png" alt="Network for Humanity — kitap kapağı" width="180" height="220">
 
 🅽🅴🆃🆆🅾🆁🅺 - 🅵🅾🆁 - 🅷🆄🅼🅰🅽🅸🆃🆈
 
