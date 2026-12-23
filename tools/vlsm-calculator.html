@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VLSM Hesaplama — Network for Humanity</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#fdf5f4; --panel:#fff; --ink:#383234; --soft:#6f6468; --line:#e6d8d7;
+  --net:#1c6fae; --free:#ecdfde; --err:#a31621;
+  --head:"Bahnschrift","DIN Alternate","Arial Narrow",sans-serif;
+  --body:"Segoe UI",system-ui,sans-serif;
+  --mono:Consolas,"Cascadia Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1618; --panel:#241f21; --ink:#efe7e7; --soft:#b3a6a9; --line:#40373a;
+  --net:#79b8ea; --free:#40373a; --err:#ff8f8f;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+main{max-width:1120px;margin:0 auto;padding:32px 16px 64px}
+h1,h2{font-family:var(--head);line-height:1.15;margin:0}
+h1{font-size:2.2rem;color:var(--net)}
+h2{font-size:1.35rem;margin:40px 0 12px}
+p{margin:6px 0 0;max-width:68ch}
+.soft{color:var(--soft)}
+label,.label{display:block;font-weight:600;margin-bottom:4px}
+input,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--soft);border-radius:4px;padding:9px 12px;min-width:0}
+#base{font:1.25rem var(--mono);width:100%;max-width:340px}
+input[aria-invalid=true]{border-color:var(--err);outline:1px solid var(--err)}
+:focus-visible{outline:3px solid var(--net);outline-offset:2px}
+button{cursor:pointer}
+button:hover{border-color:var(--net);color:var(--net)}
+form{margin-top:24px}
+fieldset{border:0;padding:0;margin:24px 0 0;max-width:600px}
+.need{display:grid;grid-template-columns:minmax(0,1fr) 120px auto;gap:8px;margin-bottom:8px}
+.need input[name=hosts]{font-family:var(--mono);text-align:right}
+.error{color:var(--err);font-weight:600;min-height:1.6em;margin:12px 0 0}
+.map{display:flex;height:64px;border-radius:4px;overflow:hidden;background:var(--free)}
+.map div{min-width:2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px;font-size:.9rem;line-height:1.35;border-right:2px solid var(--bg);color:#fff}
+.map div.tiny{padding:0}
+.map div.free{color:var(--soft)}
+.ends{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);color:var(--soft);font-size:.9rem;margin-top:4px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--soft)}
+td{font-family:var(--mono)}
+td:first-child{font-family:var(--body);font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+tbody tr:last-child td{border-bottom:0}
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;margin-right:8px}
+.r{text-align:right}
+ol{margin:0;padding-left:1.4em}
+li{padding:5px 0;overflow-wrap:anywhere}
+#free{font-family:var(--mono);margin:0;padding-left:1.2em}
+[hidden]{display:none!important}
+@media (max-width:560px){h1{font-size:1.8rem}.need{grid-template-columns:minmax(0,1fr) 84px auto}}
+@media print{form{display:none}body{background:#fff}.map{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+  <h1>VLSM Hesaplama</h1>
+  <p class="soft">Elinizdeki ağı ve her bölümün cihaz sayısını yazın. Araç, büyükten küçüğe sıralayıp her bölüme yetecek en küçük alt ağı verir. Her bölümde router (gateway) da bir IP kullanır, onu da sayıya katın.</p>
+
+  <form id="form" autocomplete="off">
+    <label for="base">Elinizdeki ağ</label>
+    <input type="text" id="base" value="192.168.10.0/24" spellcheck="false" aria-describedby="error">
+    <p class="soft" id="fixed" hidden></p>
+    <fieldset>
+      <legend class="label">Bölümler ve cihaz sayıları</legend>
+      <div id="needs"></div>
+      <button type="button" id="add">Bölüm ekle</button>
+    </fieldset>
+  </form>
+  <p class="error" id="error" role="alert"></p>
+
+  <div id="result">
+    <h2>Adres alanı</h2>
+    <div class="map" id="map" aria-hidden="true"></div>
+    <div class="ends"><span id="from"></span><span id="to"></span></div>
+    <p id="summary"></p>
+
+    <h2>Dağıtım tablosu</h2>
+    <div class="scroll"><table id="table">
+      <thead><tr><th>Bölüm</th><th class="r">Cihaz</th><th>Ağ adresi</th><th>Subnet mask</th><th>Kullanılabilir aralık</th><th>Broadcast</th><th class="r">Kullanılabilir</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p id="tight" hidden></p>
+
+    <h2>Adım adım çözüm</h2>
+    <ol id="steps"></ol>
+
+    <h2>Boş kalan bloklar</h2>
+    <p id="noFree">Boş blok kalmadı; ağın tamamı dağıtıldı.</p>
+    <ul id="free"></ul>
+  </div>
+</main>
+
+<script id="core">
+"use strict";
+/* IPv4 çekirdeği: adresler 0 – 2^32-1 arası tam sayı olarak tutulur.
+   Bit kaydırma yerine aritmetik kullanılır; JS'te 32 bitlik kaydırma /0'da hatalı sonuç verir. */
+const IPv4 = {
+  parse(text){
+    const parts = String(text).trim().split(".");
+    if (parts.length !== 4) return null;
+    let n = 0;
+    for (const p of parts){
+      if (!/^(0|[1-9]\d{0,2})$/.test(p) || +p > 255) return null;
+      n = n * 256 + (+p);
+    }
+    return n;
+  },
+  text(n){ return [16777216, 65536, 256, 1].map(d => Math.floor(n / d) % 256).join("."); },
+  size(prefix){ return 2 ** (32 - prefix); },
+  mask(prefix){ return 2 ** 32 - IPv4.size(prefix); },
+  parsePrefix(text){
+    const t = String(text).trim();
+    const m = /^\/?\s*(\d{1,2})$/.exec(t);
+    if (m) return +m[1] <= 32 ? +m[1] : null;
+    const n = IPv4.parse(t);
+    if (n === null) return null;
+    for (let p = 0; p <= 32; p++) if (IPv4.mask(p) === n) return p;
+    return null;
+  },
+  subnet(ip, prefix){
+    const total = IPv4.size(prefix);
+    const network = Math.floor(ip / total) * total;
+    const last = network + total - 1;
+    const plain = prefix >= 31;              // /31 (RFC 3021) ve /32: ayrılan adres yok
+    return {
+      prefix, total, network, last,
+      broadcast: plain ? null : last,
+      first: plain ? network : network + 1,
+      end: plain ? last : last - 1,
+      usable: plain ? total : total - 2
+    };
+  }
+};
+/* Cihaz sayısı + 2 (network ve broadcast) adresi alan en küçük bloğun prefix'i */
+function prefixFor(hosts){
+  let p = 30;
+  while (p >= 0 && IPv4.size(p) < hosts + 2) p--;
+  return p < 0 ? null : p;
+}
+/* Büyükten küçüğe yerleştirme: her blok kendi boyutunun katında başlar, arada boşluk oluşmaz. */
+function vlsm(network, prefix, needs){
+  const base = IPv4.subnet(network, prefix);
+  const items = needs.map((n, order) => ({...n, order, prefix: prefixFor(n.hosts)}));
+  const needed = items.reduce((sum, i) => sum + IPv4.size(i.prefix), 0);
+  if (needed > base.total){
+    let min = 32;
+    while (min >= 0 && IPv4.size(min) < needed) min--;
+    return {ok: false, base, needed, min: min < 0 ? null : min};
+  }
+  items.sort((a, b) => a.prefix - b.prefix || b.hosts - a.hosts || a.order - b.order);
+  let cursor = base.network;
+  const rows = items.map(i => {
+    const s = IPv4.subnet(cursor, i.prefix);
+    cursor += s.total;
+    return {...i, ...s};
+  });
+  const free = [], end = base.network + base.total;
+  while (cursor < end){
+    let p = prefix;
+    while (cursor % IPv4.size(p) !== 0 || cursor + IPv4.size(p) > end) p++;
+    free.push(IPv4.subnet(cursor, p));
+    cursor += IPv4.size(p);
+  }
+  return {ok: true, base, needed, rows, free};
+}
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const num = n => n.toLocaleString("tr-TR");
+const sup = n => String(n).replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+const COLORS = ["#1c6fae", "#a8481f", "#4a7327", "#7a4fa3", "#7d5a00", "#0c726f", "#a8336a", "#55606b"];
+const START = [["Yazılım", 100], ["Satış", 50], ["Muhasebe", 25], ["Sunucular", 10], ["Müdürlük", 5]];
+const MAX_HOSTS = 2 ** 32 - 2;
+
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+function addNeed(name = "", hosts = ""){
+  const row = el("div", undefined, "need");
+  const n = el("input"), h = el("input"), x = el("button", "Sil");
+  n.name = "name"; n.value = name; n.maxLength = 60; n.placeholder = "Bölüm adı"; n.setAttribute("aria-label", "Bölüm adı");
+  h.name = "hosts"; h.value = hosts; h.inputMode = "numeric"; h.placeholder = "Cihaz"; h.setAttribute("aria-label", "Cihaz sayısı");
+  x.type = "button"; x.setAttribute("aria-label", "Bölümü sil");
+  x.addEventListener("click", () => {
+    const next = row.nextElementSibling || row.previousElementSibling;
+    row.remove(); update();
+    (next ? next.querySelector("input") : $("add")).focus();
+  });
+  row.append(n, h, x);
+  $("needs").append(row);
+  return n;
+}
+
+function fail(message, input){
+  $("error").textContent = message;
+  $("result").hidden = true;
+  if (input) input.setAttribute("aria-invalid", "true");
+}
+
+function readBase(){
+  const i = $("base").value.indexOf("/");
+  if (i < 0) return null;
+  const ip = IPv4.parse($("base").value.slice(0, i)), prefix = IPv4.parsePrefix($("base").value.slice(i + 1));
+  return ip === null || prefix === null ? null : {ip, prefix};
+}
+
+function update(){
+  document.querySelectorAll("[aria-invalid]").forEach(i => i.removeAttribute("aria-invalid"));
+  $("error").textContent = ""; $("fixed").hidden = true;
+
+  const base = readBase();
+  if (!base) return fail("Ağı CIDR ile birlikte yazın, örneğin 192.168.10.0/24.", $("base"));
+  const net = IPv4.subnet(base.ip, base.prefix);
+  if (net.network !== base.ip){
+    $("fixed").textContent = `Bu adres bir ağ adresi değil; hesap, ait olduğu ${IPv4.text(net.network)}/${base.prefix} ağıyla yapılıyor.`;
+    $("fixed").hidden = false;
+  }
+
+  const needs = [];
+  for (const row of $("needs").children){
+    const [name, hosts] = row.querySelectorAll("input");
+    const raw = hosts.value.trim();
+    if (!raw && !name.value.trim()) continue;                     // tamamen boş satır
+    if (!/^\d{1,10}$/.test(raw) || +raw < 1 || +raw > MAX_HOSTS)
+      return fail(`“${name.value.trim() || "Adsız bölüm"}” için cihaz sayısını 1 veya daha büyük bir tam sayı olarak yazın (nokta ve virgül kullanmadan).`, hosts);
+    needs.push({name: name.value.trim() || `Bölüm ${needs.length + 1}`, hosts: +raw});
+  }
+  if (!needs.length) return fail("En az bir bölüm ve cihaz sayısı yazın.", null);
+
+  const r = vlsm(net.network, base.prefix, needs);
+  if (!r.ok) return fail(
+    `Sığmıyor: bölümler için ${num(r.needed)} adres gerekiyor, /${base.prefix} ağında ${num(r.base.total)} adres var. ` +
+    (r.min === null ? "Bu ihtiyaç tüm IPv4 alanından büyük." : `En az /${r.min} büyüklüğünde bir ağ kullanın.`), $("base"));
+  $("result").hidden = false;
+  draw(r);
+}
+
+function draw(r){
+  const {base, rows, free} = r;
+  const segment = (s, label, color) => {
+    const share = s.total / base.total, d = el("div", share >= 0.07 ? label : "", color ? "" : "free");
+    d.style.flex = `${share} 1 0`;
+    if (share < 0.07) d.classList.add("tiny");
+    if (color) d.style.background = color;
+    d.title = `${label}: ${IPv4.text(s.network)}/${s.prefix}`;
+    return d;
+  };
+  $("map").replaceChildren(
+    ...rows.map((s, i) => segment(s, `${s.name} /${s.prefix}`, COLORS[i % COLORS.length])),
+    ...free.map(s => segment(s, `Boş /${s.prefix}`)));
+  $("from").textContent = IPv4.text(base.network);
+  $("to").textContent = IPv4.text(base.last);
+  const left = base.total - r.needed;
+  $("summary").textContent = `${num(base.total)} adresin ${num(r.needed)} tanesi dağıtıldı (${r.needed / base.total < 0.001 ? "%0,1'den az" : "%" + (r.needed / base.total * 100).toLocaleString("tr-TR", {maximumFractionDigits: 1})}), ${num(left)} adres boş.`;
+
+  $("rows").replaceChildren(...rows.map((s, i) => {
+    const tr = el("tr"), name = el("td", s.name), chip = el("span", undefined, "chip");
+    chip.style.background = COLORS[i % COLORS.length];
+    name.title = s.name; name.prepend(chip);
+    tr.append(name, el("td", num(s.hosts), "r"),
+      el("td", `${IPv4.text(s.network)}/${s.prefix}`), el("td", IPv4.text(IPv4.mask(s.prefix))),
+      el("td", `${IPv4.text(s.first)} – ${IPv4.text(s.end)}`), el("td", IPv4.text(s.broadcast)),
+      el("td", num(s.usable), "r"));
+    return tr;
+  }));
+  const tight = rows.filter(s => s.usable === s.hosts).map(s => s.name);
+  $("tight").textContent = `Tam sınırda, boş adres kalmıyor: ${tight.join(", ")}. Router'ı (gateway) saymadıysanız cihaz sayısını 1 artırın.`;
+  $("tight").hidden = !tight.length;
+  drawSteps(r);
+  $("noFree").hidden = free.length > 0;
+  $("free").replaceChildren(...free.map(s =>
+    el("li", `${IPv4.text(s.network)}/${s.prefix}  (${IPv4.text(s.network)} – ${IPv4.text(s.last)}, ${num(s.total)} adres)`)));
+}
+
+function drawSteps({base, rows}){
+  $("steps").replaceChildren(...[
+    `Bölümleri büyükten küçüğe sıralayın: ${rows.map(s => `${s.name} (${num(s.hosts)})`).join(", ")}. Böylece her blok kendi büyüklüğünün katında başlar, arada boşluk oluşmaz.`,
+    "Her bölüm için network ve broadcast adına 2 ekleyin, yeten en küçük ikinin kuvvetini bulun ve bloğu sıradaki boş adrese yerleştirin:",
+    ...rows.map(s => {
+      const bits = 32 - s.prefix;
+      return `${s.name}: ${num(s.hosts)} + 2 = ${num(s.hosts + 2)} → 2${sup(bits)} = ${num(s.total)} adres → 32 − ${bits} = /${s.prefix} → ${IPv4.text(s.network)}/${s.prefix}. ` +
+        (s.last === base.last ? "Ağ burada doldu." : `Sıradaki boş adres: ${IPv4.text(s.last + 1)}`);
+    })
+  ].map(t => el("li", t)));
+}
+
+$("form").addEventListener("input", update);
+$("form").addEventListener("submit", e => e.preventDefault());
+$("add").addEventListener("click", () => { addNeed().focus(); update(); });
+$("needs").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.tagName === "INPUT"){ e.preventDefault(); addNeed().focus(); }
+});
+START.forEach(([n, h]) => addNeed(n, h));
+update();
+</script>
+</body>
+</html>

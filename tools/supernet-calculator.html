@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supernet Hesaplama — Network for Humanity</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#fdf5f4; --panel:#fff; --ink:#383234; --soft:#6f6468; --line:#e6d8d7; --free:#ecdfde;
+  --net:#1c6fae; --net-bg:#e3eef7; --host:#a8481f; --host-bg:#f9e8df; --sub:#3f6b1f; --sub-bg:#e6f0dc; --err:#a31621;
+  --head:"Bahnschrift","DIN Alternate","Arial Narrow",sans-serif;
+  --body:"Segoe UI",system-ui,sans-serif;
+  --mono:Consolas,"Cascadia Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1618; --panel:#241f21; --ink:#efe7e7; --soft:#b3a6a9; --line:#40373a; --free:#40373a;
+  --net:#79b8ea; --net-bg:#1d3244; --host:#eb9a74; --host-bg:#44291d; --sub:#a5d07f; --sub-bg:#2a3a1d; --err:#ff8f8f;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+main{max-width:1000px;margin:0 auto;padding:32px 16px 64px}
+h1,h2{font-family:var(--head);line-height:1.15;margin:0}
+h1{font-size:2.2rem;color:var(--net)}
+h2{font-size:1.35rem;margin:40px 0 12px}
+p{margin:6px 0 0;max-width:68ch}
+.soft{color:var(--soft)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+label{display:block;font-weight:600;margin-bottom:4px}
+input,select,textarea{font:1.25rem var(--mono);width:100%;color:inherit;background:var(--panel);border:1px solid var(--soft);border-radius:4px;padding:10px 12px}
+textarea{display:block;line-height:1.5;resize:vertical}
+input[type=range]{padding:0;accent-color:var(--net);border:0;background:none}
+[aria-invalid=true]{border-color:var(--err);outline:1px solid var(--err)}
+:focus-visible{outline:3px solid var(--net);outline-offset:2px}
+.wide{grid-column:1/-1}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px}
+.error{color:var(--err);font-weight:600;min-height:1.6em;margin:8px 0 0}
+.big{font:600 1.6rem var(--mono);color:var(--net);margin:0;max-width:none;overflow-wrap:anywhere}
+.big.bad{color:var(--host)}
+.scroll{overflow-x:auto}
+.rows{display:grid;gap:6px;width:max-content;font-family:var(--mono)}
+.row{display:grid;grid-template-columns:170px auto;gap:12px;align-items:center}
+.row.line{border-top:2px solid var(--soft);padding-top:8px;margin-top:2px}
+.octets{display:flex;gap:12px}
+.octets div{display:flex}
+.bit{width:1.35em;padding:4px 0;text-align:center;font:inherit;line-height:1.5;background:var(--net-bg);color:var(--net);border:0;border-right:1px solid var(--bg);border-radius:0}
+.bit.h{background:var(--host-bg);color:var(--host)}
+.bit.s{background:var(--sub-bg);color:var(--sub)}
+.bit.o{background:var(--free);color:var(--soft)}
+button.bit{cursor:pointer}
+button.bit:hover{background:var(--net);color:var(--bg)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:10px}
+.legend .n{color:var(--net)} .legend .h{color:var(--host)} .legend .s{color:var(--sub)} .legend .o{color:var(--soft)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 32px;margin:12px 0 0}
+dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:9px 0}
+dt{color:var(--soft)}
+dd{margin:0;font-family:var(--mono);font-weight:600;text-align:right;overflow-wrap:anywhere}
+ol,ul{margin:0;padding-left:1.4em}
+li{padding:5px 0;overflow-wrap:anywhere}
+.note{border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:10px 14px;margin-top:14px}
+.map{display:flex;height:56px;border-radius:4px;overflow:hidden;background:var(--free)}
+.map div{min-width:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px 0;text-indent:8px;font-size:.9rem;border-right:1px solid var(--bg);color:#fff;background:#1c6fae}
+.map div:nth-child(even){background:#155788}
+.map div.tiny{padding:0}
+.map div.free{background:var(--free);color:var(--soft)}
+.map div.res{background:#a8481f}
+.ends{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);color:var(--soft);font-size:.9rem;margin-top:4px}
+table{border-collapse:collapse;width:100%;background:var(--panel)}
+th,td{padding:8px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--soft)}
+td{font-family:var(--mono)}
+td.t{font-family:var(--body)}
+.r{text-align:right}
+tr.pick td{background:var(--net-bg);color:var(--net);font-weight:600}
+[hidden]{display:none!important}
+@media (max-width:560px){form{grid-template-columns:1fr}h1{font-size:1.8rem}.row{grid-template-columns:1fr;gap:2px}.bit{width:1.15em}.rows{width:auto;gap:12px}.octets{display:grid;grid-template-columns:auto auto;justify-content:start;gap:3px 8px}}
+@media print{form{display:none}body{background:#fff}.map,.bit{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Supernet Hesaplama</h1>
+  <p class="soft">Birleştirmek istediğiniz ağları yazın; hepsini kapsayan en küçük ağ bulunur.</p>
+
+  <form id="form" autocomplete="off">
+    <div class="wide">
+      <label for="nets">Ağlar (her satıra bir tane)</label>
+      <textarea id="nets" rows="5" spellcheck="false" aria-describedby="error">192.168.0.0/24
+192.168.1.0/24
+192.168.2.0/24
+192.168.3.0/24</textarea>
+    </div>
+  </form>
+  <p class="error" id="error" role="alert"></p>
+
+  <div id="result">
+    <h2>Bitler</h2>
+    <div class="scroll"><div class="rows" id="bits"></div></div>
+    <div class="legend" id="legend"></div>
+
+    <h2>Sonuç</h2>
+    <p class="big" id="big"></p>
+    <dl id="facts"></dl>
+    <p class="note" id="note" hidden></p>
+
+    <h2>Özet ağ neleri kapsıyor?</h2>
+    <div class="map" id="map" aria-hidden="true"></div>
+    <div class="ends"><span id="from"></span><span id="to"></span></div>
+    <p class="soft" id="mapText"></p>
+
+    <div id="exactBox">
+    <h2>Fazla adres kapsamayan özet</h2>
+    <ul id="exact"></ul>
+    </div>
+
+    <h2>Adım adım çözüm</h2>
+    <ol id="steps"></ol>
+  </div>
+</main>
+
+<script id="core">
+"use strict";
+/* IPv4 çekirdeği: adresler 0 – 2^32-1 arası tam sayı olarak tutulur.
+   Bit kaydırma yerine aritmetik kullanılır; JS'te 32 bitlik kaydırma /0'da hatalı sonuç verir. */
+const IPv4 = {
+  parse(text){
+    const parts = String(text).trim().split(".");
+    if (parts.length !== 4) return null;
+    let n = 0;
+    for (const p of parts){
+      if (!/^(0|[1-9]\d{0,2})$/.test(p) || +p > 255) return null;
+      n = n * 256 + (+p);
+    }
+    return n;
+  },
+  text(n){ return [16777216, 65536, 256, 1].map(d => Math.floor(n / d) % 256).join("."); },
+  size(prefix){ return 2 ** (32 - prefix); },
+  mask(prefix){ return 2 ** 32 - IPv4.size(prefix); },
+  parsePrefix(text){
+    const t = String(text).trim();
+    const m = /^\/?\s*(\d{1,2})$/.exec(t);
+    if (m) return +m[1] <= 32 ? +m[1] : null;
+    const n = IPv4.parse(t);
+    if (n === null) return null;
+    for (let p = 0; p <= 32; p++) if (IPv4.mask(p) === n) return p;
+    return null;
+  },
+  subnet(ip, prefix){
+    const total = IPv4.size(prefix);
+    const network = Math.floor(ip / total) * total;
+    const last = network + total - 1;
+    const plain = prefix >= 31;              // /31 (RFC 3021) ve /32: ayrılan adres yok
+    return {
+      prefix, total, network, last,
+      broadcast: plain ? null : last,
+      first: plain ? network : network + 1,
+      end: plain ? last : last - 1,
+      usable: plain ? total : total - 2
+    };
+  }
+};
+/* "10.0.0.0/24" veya "10.0.0.0/255.255.255.0" → {ip, ...subnet}; geçersizse null */
+function parseNet(text){
+  const t = String(text), i = t.indexOf("/");
+  if (i < 0) return null;
+  const ip = IPv4.parse(t.slice(0, i)), prefix = IPv4.parsePrefix(t.slice(i + 1));
+  return ip === null || prefix === null ? null : {ip, ...IPv4.subnet(ip, prefix)};
+}
+/* Aralığı tam örten en az sayıda CIDR bloğu. Her adımda sığan en büyük blok alınır. */
+function blocks(start, end){
+  const out = [];
+  while (start <= end){
+    let p = 0;
+    while (start % IPv4.size(p) !== 0 || start + IPv4.size(p) - 1 > end) p++;
+    out.push(IPv4.subnet(start, p));
+    start += IPv4.size(p);
+  }
+  return out;
+}
+/* Tüm ağları kapsayan en küçük ağ + listede olmayan (fazladan kapsanan) adres aralıkları */
+function supernet(nets){
+  const sorted = [...nets].sort((a, b) => a.network - b.network || a.prefix - b.prefix);
+  const end = Math.max(...nets.map(n => n.last));
+  let p = Math.min(...nets.map(n => n.prefix));
+  while (IPv4.subnet(sorted[0].network, p).last < end) p--;
+  const result = IPv4.subnet(sorted[0].network, p), used = [];
+  for (const n of sorted){
+    const prev = used[used.length - 1];
+    if (prev && n.network <= prev.end + 1) prev.end = Math.max(prev.end, n.last);
+    else used.push({start: n.network, end: n.last});
+  }
+  const gaps = [];
+  let cursor = result.network;
+  for (const u of used){
+    if (u.start > cursor) gaps.push({start: cursor, end: u.start - 1});
+    cursor = u.end + 1;
+  }
+  if (cursor <= result.last) gaps.push({start: cursor, end: result.last});
+  return {result, used, gaps, extra: gaps.reduce((s, g) => s + g.end - g.start + 1, 0)};
+}
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const num = n => n.toLocaleString("tr-TR");
+const sup = n => String(n).replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+const bin = n => n.toString(2).padStart(32, "0");
+const cidr = s => IPv4.text(s.network) + "/" + s.prefix;
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function fail(message, id){
+  $("error").textContent = message;
+  $("result").hidden = !!message;
+  document.querySelectorAll("[aria-invalid]").forEach(e => e.removeAttribute("aria-invalid"));
+  if (id) $(id).setAttribute("aria-invalid", "true");
+}
+/* 32 biti dört oktet hâlinde, en değerli bit solda olacak şekilde çizer */
+function bitRow(label, bits, cls, onClick){
+  const row = el("div", undefined, "row"), box = el("div", undefined, "octets");
+  for (let o = 0; o < 4; o++){
+    const d = el("div");
+    for (let i = o * 8; i < o * 8 + 8; i++){
+      const b = el(onClick ? "button" : "span", bits[i], ("bit " + cls(i)).trim());
+      if (onClick){
+        b.type = "button";
+        b.setAttribute("aria-label", `${o + 1}. oktet, ${2 ** (7 - i % 8)} değerindeki bit: ${bits[i]}`);
+        b.addEventListener("click", () => onClick(i));
+      }
+      d.append(b);
+    }
+    box.append(d);
+  }
+  row.append(el("span", label), box);
+  return row;
+}
+function legend(...items){ $("legend").replaceChildren(...items.map(([t, c]) => el("b", t, c))); }
+function facts(list){
+  $("facts").replaceChildren(...list.map(([k, v]) => { const d = el("div"); d.append(el("dt", k), el("dd", v)); return d; }));
+}
+function steps(list){ $("steps").replaceChildren(...list.map(s => el("li", s))); }
+function note(text){ $("note").textContent = text; $("note").hidden = !text; }
+/* Adres alanı çubuğu: parts = [{total, label, cls}] */
+function map(parts, total){
+  $("map").replaceChildren(...parts.map(p => {
+    const share = p.total / total, d = el("div", share >= 0.08 ? p.label : "", (p.cls || "") + (share < 0.08 ? " tiny" : ""));
+    d.style.flex = `${share} 1 0`; d.title = p.label;
+    return d;
+  }));
+}
+document.addEventListener("submit", e => e.preventDefault());
+
+const SHOW = 16;
+function update(){
+  const words = $("nets").value.split(/[\s,;]+/).filter(Boolean), nets = [];
+  for (const w of words){
+    const n = parseNet(w);
+    if (!n) return fail(`“${w.slice(0, 40)}” geçerli bir ağ değil. Örnek: 192.168.0.0/24`, "nets");
+    nets.push(n);
+  }
+  if (nets.length < 2) return fail("En az iki ağ yazın.", "nets");
+  fail("", null);
+  const {result: r, used, gaps, extra} = supernet(nets), shown = nets.slice(0, SHOW);
+  // Bir ağ diğerlerinin hepsini içeriyorsa sonuç o ağın kendisidir.
+  const inside = r.prefix === Math.min(...nets.map(n => n.prefix));
+
+  $("bits").replaceChildren(
+    ...shown.map(n => bitRow(cidr(n), bin(n.network), i => i < r.prefix ? "" : "h")),
+    bitRow(cidr(r), bin(r.network).slice(0, r.prefix).padEnd(32, "x"), i => i < r.prefix ? "" : "o"));
+  $("bits").lastChild.classList.add("line");
+  legend([`Ortak ${r.prefix} bit`, "n"], ["Özette serbest kalan bitler (x)", "h"],
+    ...(nets.length > SHOW ? [[`İlk ${SHOW} ağ gösteriliyor, hesap ${num(nets.length)} ağın tamamıyla yapıldı`, "o"]] : []));
+
+  $("big").textContent = cidr(r);
+  facts([["Subnet mask", IPv4.text(IPv4.mask(r.prefix))], ["İlk adres", IPv4.text(r.network)], ["Son adres", IPv4.text(r.last)],
+    ["Toplam IP", num(r.total)], ["Yazılan ağ sayısı", num(nets.length)], ["Fazladan kapsanan IP", num(extra)]]);
+  const fixed = nets.filter(n => n.ip !== n.network).map(n => `${IPv4.text(n.ip)}/${n.prefix} bir ağ adresi değil; ${cidr(n)} olarak hesaplandı.`);
+  note([extra ? `Dikkat: özet ağ, listenizde olmayan ${num(extra)} adresi de kapsıyor. Bu adresler sizin değilse onların trafiği de size yönlenebilir.` : "",
+    ...fixed].filter(Boolean).join(" "));
+
+  const all = [...used.map(u => ({...u, own: true})), ...gaps].sort((a, b) => a.start - b.start);
+  map(all.map(a => ({total: a.end - a.start + 1, cls: a.own ? "" : "res", label: a.own ? "Listenizde" : "Fazladan"})), r.total);
+  $("from").textContent = IPv4.text(r.network); $("to").textContent = IPv4.text(r.last);
+  $("mapText").textContent = extra ? "Mavi: yazdığınız ağlar. Turuncu: özete fazladan giren adresler." : "Özet ağ, yazdığınız ağlarla tam olarak doluyor.";
+
+  $("exactBox").hidden = !extra;
+  const exact = used.flatMap(u => blocks(u.start, u.end));
+  $("exact").replaceChildren(...exact.slice(0, 64).map(b => el("li", cidr(b))), ...(exact.length > 64 ? [el("li", `… ve ${num(exact.length - 64)} ağ daha`)] : []));
+
+  steps(["Ağ adreslerini ikilik sayıya çevirip alt alta yazın.",
+    inside ? `${cidr(r)} diğer ağların hepsini zaten içeriyor, bu yüzden prefix /${r.prefix} olur.`
+      : `Soldan sağa karşılaştırın: ilk ${r.prefix} bit hepsinde aynı, ${r.prefix + 1}. bitte ayrılıyorlar. Prefix /${r.prefix} olur.`,
+    `Ortak bitleri koruyun, kalan ${32 - r.prefix} biti 0 yapın: ${IPv4.text(r.network)}`,
+    `Kapsanan adres: 2${sup(32 - r.prefix)} = ${num(r.total)}`]);
+}
+$("nets").addEventListener("input", update);
+update();
+</script>
+</body>
+</html>
