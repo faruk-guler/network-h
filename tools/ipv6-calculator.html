@@ -226,11 +226,24 @@ document.addEventListener("submit", e => e.preventDefault());
 function row(title, cells){
   const d = el("div"); d.append(el("p", title), ...cells); return d;
 }
+let kept = null;                                  // IP kutusuna "/" yazılmadan önceki prefix; "/" silinirse geri gelir
+/* IP kutusundaki "/" ve sonrasını siler; geçerli olan prefix, prefix kutusundakidir */
+function dropSlash(){
+  const text = $("ip").value, cut = text.indexOf("/");
+  if (cut >= 0) $("ip").value = text.slice(0, cut).trim();
+  kept = null;
+}
 function update(){
-  const typed = $("ip").value, slash = typed.indexOf("/"), focused = document.activeElement === $("prefix");
-  if (slash >= 0 && !focused) $("prefix").value = "/" + typed.slice(slash + 1).trim();      // "adres/64" yapıştırılırsa
+  const typed = $("ip").value, slash = typed.indexOf("/");
+  if (slash >= 0){ if (kept === null) kept = $("prefix").value; }
+  else if (kept !== null){ $("prefix").value = kept; kept = null; }
   const a = IPv6.parse(slash >= 0 ? typed.slice(0, slash) : typed);
   if (a.error) return fail(a.error, "ip");
+  if (slash >= 0){                                // "adres/64" yazılırsa veya yapıştırılırsa
+    const p = IPv6.parsePrefix(typed.slice(slash + 1));
+    if (p === null) return fail("“/” işaretinden sonra 0 ile 128 arasında bir sayı yazın, örneğin /64.", "ip");
+    $("prefix").value = "/" + p;
+  }
   const prefix = IPv6.parsePrefix($("prefix").value);
   if (prefix === null) return fail("Prefix 0 ile 128 arasında olmalı, örneğin /64.", "prefix");
   fail("", null);
@@ -272,15 +285,14 @@ function update(){
     c.append(...[...x].map((h, j) => { const bit = (i * 4 + j) * 4; return el("span", h, bit + 4 <= prefix ? "" : bit >= prefix ? "h" : "m"); }));
     return c;
   });
-  $("split").replaceChildren(row(`Her hex karakteri 4 bittir: /${prefix} → ilk ${num(prefix / 4)} karakter ağı gösterir.`, cells));
+  const whole = Math.floor(prefix / 4), part = prefix % 4;
+  const net = [whole || !part ? `ilk ${whole} karakter` : "", part ? `${whole + 1}. karakterin ilk ${part} biti` : ""].filter(Boolean).join(" ve ");
+  $("split").replaceChildren(row(`Her hex karakteri 4 bittir: /${prefix} → ${net} ağı gösterir.`, cells));
   $("legend").replaceChildren(el("b", prefix + " ağ biti", "n"), el("b", 128 - prefix + " cihaz biti", "h"), ...(prefix % 4 ? [el("b", "Altı çizili karakter ikiye bölünüyor", "s")] : []));
 }
 $("ip").addEventListener("input", update);
-$("ip").addEventListener("change", () => {
-  const i = $("ip").value.indexOf("/");
-  if (i >= 0){ $("ip").value = $("ip").value.slice(0, i).trim(); update(); }
-});
-$("prefix").addEventListener("input", update);
+$("ip").addEventListener("change", () => { if (!$("error").textContent) dropSlash(); });
+$("prefix").addEventListener("input", () => { dropSlash(); update(); });
 update();
 </script>
 </body>

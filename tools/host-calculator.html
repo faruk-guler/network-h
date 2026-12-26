@@ -236,7 +236,7 @@ function update(){
   legend([p + " ağ biti", "n"], [b + " host biti", "h"]);
   $("big").textContent = `/${p} → ${IPv4.text(IPv4.mask(p))}`;
   facts([["Toplam IP", num(s.total)], ["Kullanılabilir IP", num(s.usable)], ["Sizin cihazlarınız", num(hosts)], ["Boş kalan", num(spare)]]);
-  note(hosts === 2 ? "Yalnızca iki router'ı bağlıyorsanız /31 de yeter (RFC 3021). İki cihazın yanında bir de router varsa 3 yazın." : spare === 0 ? "Tam sınırda: boş adres kalmıyor. Router'ı (gateway) saymadıysanız veya büyüme bekliyorsanız bir büyüğünü seçin." : "");
+  note(hosts === 2 ? "Yalnızca iki router'ı bağlıyorsanız /31 de yeter (RFC 3021). İki cihazın yanında bir de router varsa 3 yazın." : spare === 0 && p === 0 ? "Tam sınırda: boş adres kalmıyor. /0 bütün IPv4 adreslerini kapsar, daha büyük bir ağ yoktur." : spare === 0 ? "Tam sınırda: boş adres kalmıyor. Router'ı (gateway) saymadıysanız veya büyüme bekliyorsanız bir büyüğünü seçin." : "");
 
   map([{total: hosts, label: "Cihazlar"}, {total: 2, cls: "res", label: "Ayrılan 2 adres"}, ...(spare ? [{total: spare, cls: "free", label: "Boş"}] : [])], s.total);
   $("from").textContent = "0"; $("to").textContent = num(s.total) + " adres";

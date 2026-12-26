@@ -171,9 +171,34 @@ function fail(message, field){
   for (const id of ["ip", "prefix"]) $(id).setAttribute("aria-invalid", String(id === field));
 }
 
+/* IP kutusuna "10.0.0.1/26" veya "10.0.0.1/255.255.255.192" yazılabilir. Yazım sürerken kutuya dokunulmaz:
+   "/25", "/255.255.255.0" yazımının başı olabilir. Kutu, yazım bitince (change) sadeleşir. */
+let kept = null;                                  // "/" yazılmadan önceki maske; "/" silinirse geri gelir
+function readIp(){
+  const text = $("ip").value, cut = text.indexOf("/"), ip = IPv4.parse(cut < 0 ? text : text.slice(0, cut));
+  if (cut < 0){
+    if (kept !== null){ $("prefix").value = kept; kept = null; }
+    return {ip, ok: true};
+  }
+  if (kept === null) kept = $("prefix").value;
+  const rest = text.slice(cut + 1).trim(), prefix = IPv4.parsePrefix(rest);
+  if (ip !== null && prefix !== null) $("prefix").value = rest.includes(".") ? rest : "/" + prefix;
+  return {ip, ok: prefix !== null};
+}
+/* IP kutusundaki "/" ve sonrasını siler; geçerli olan maske, maske kutusundakidir */
+function dropSlash(){
+  const text = $("ip").value, cut = text.indexOf("/");
+  if (cut >= 0) $("ip").value = text.slice(0, cut).trim();
+  kept = null;
+}
+function tidyIp(){
+  const {ip, ok} = readIp();
+  if (ip !== null && ok) dropSlash();
+}
 function update(){
-  const ip = IPv4.parse($("ip").value);
+  const {ip, ok} = readIp();
   if (ip === null) return fail("Geçerli bir IPv4 adresi yazın: 0–255 arası dört sayı, örneğin 192.168.1.10.", "ip");
+  if (!ok) return fail("“/” işaretinden sonra geçerli bir CIDR (0 – 32) veya subnet mask yazın, örneğin /24 ya da /255.255.255.0.", "ip");
   const prefix = IPv4.parsePrefix($("prefix").value);
   if (prefix === null) return fail("Geçerli bir CIDR (/0 – /32) veya subnet mask yazın, örneğin /24 ya da 255.255.255.0.", "prefix");
   fail("", null);
@@ -244,20 +269,10 @@ function drawSteps(){
   $("steps").replaceChildren(...steps.map(s => el("li", s)));
 }
 
-$("ip").addEventListener("input", () => {
-  // "10.0.0.1/26" yapıştırılırsa iki alana ayır
-  const m = /^\s*([\d.]+)\s*\/\s*(\d{1,2}|\d+\.\d+\.\d+\.\d+)\s*$/.exec($("ip").value);
-  if (m && IPv4.parse(m[1]) !== null && IPv4.parsePrefix(m[2]) !== null && !/\/\s*[0-3]$/.test($("ip").value)){
-    $("ip").value = m[1]; $("prefix").value = m[2].includes(".") ? m[2] : "/" + m[2];
-  }
-  update();
-});
-$("ip").addEventListener("change", () => {
-  const m = /^\s*([\d.]+)\s*\/\s*([0-3])\s*$/.exec($("ip").value);
-  if (m && IPv4.parse(m[1]) !== null){ $("ip").value = m[1]; $("prefix").value = "/" + m[2]; update(); }
-});
-$("prefix").addEventListener("input", update);
-$("slider").addEventListener("input", () => { $("prefix").value = "/" + $("slider").value; update(); });
+$("ip").addEventListener("input", update);
+$("ip").addEventListener("change", tidyIp);    // yeniden çizme: sonuç zaten güncel, çizim o an tıklanan öğeyi yok eder
+$("prefix").addEventListener("input", () => { dropSlash(); update(); });
+$("slider").addEventListener("input", () => { dropSlash(); $("prefix").value = "/" + $("slider").value; update(); });
 $("form").addEventListener("submit", e => e.preventDefault());
 update();
 </script>

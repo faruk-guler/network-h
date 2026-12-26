@@ -187,11 +187,16 @@ const MESSAGE = {
 };
 let value = 163;
 
+/* Üç kutuyu doldurur; yazılan kutuya dokunmaz */
+function fill(source){
+  const width = value > 255 ? 16 : +$("width").value;
+  const text = {dec: String(value), bin: Num.bits(value, width).match(/.{4}/g).join(" "), hex: Num.hex(value, width)};
+  for (const id in text) if (id !== source) $(id).value = text[id];
+}
 function show(source){
   fail("", null);
   const asked = +$("width").value, width = value > 255 ? 16 : asked, bits = Num.bits(value, width), hex = Num.hex(value, width);
-  const text = {dec: String(value), bin: bits.match(/.{4}/g).join(" "), hex};
-  for (const id in text) if (id !== source) $(id).value = text[id];        // yazılan kutuya dokunma
+  fill(source);
   $("note").textContent = width === asked ? "" : `${value}, 8 bite sığmaz: 8 bitte en büyük sayı 255'tir. Bu yüzden 16 bit gösteriliyor.`;
   $("note").hidden = width === asked;
 
@@ -202,7 +207,7 @@ function show(source){
       const on = bits[width - 1 - p] === "1", b = el("button", on ? "1" : "0");
       b.type = "button"; b.title = "2" + sup(p) + " = " + 2 ** p;
       b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", `${2 ** p} değerindeki bit`);
-      b.addEventListener("click", () => { value += on ? -(2 ** p) : 2 ** p; show(); });
+      b.addEventListener("click", () => { if (width === 16) $("width").value = "16"; value += on ? -(2 ** p) : 2 ** p; show(); });
       return b;
     }), el("b", h));
     return box;
@@ -233,7 +238,7 @@ for (const id of ["dec", "bin", "hex"]){
     if (n === null) return fail(MESSAGE[id], id);
     value = n; show(id);
   });
-  $(id).addEventListener("change", () => { if (!$("error").textContent) show(); });
+  $(id).addEventListener("change", () => { if (!$("error").textContent) fill(); });    // yeniden çizme: çizim o an tıklanan biti yok eder
 }
 $("width").addEventListener("change", () => show());
 show();

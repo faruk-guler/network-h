@@ -213,9 +213,34 @@ function table(rows){
 }
 document.addEventListener("submit", e => e.preventDefault());
 
+/* IP kutusuna "10.0.0.1/26" veya "10.0.0.1/255.255.255.192" yazılabilir. Yazım sürerken kutuya dokunulmaz:
+   "/25", "/255.255.255.0" yazımının başı olabilir. Kutu, yazım bitince (change) sadeleşir. */
+let kept = null;                                  // "/" yazılmadan önceki maske; "/" silinirse geri gelir
+function readIp(){
+  const text = $("ip").value, cut = text.indexOf("/"), ip = IPv4.parse(cut < 0 ? text : text.slice(0, cut));
+  if (cut < 0){
+    if (kept !== null){ $("prefix").value = kept; kept = null; }
+    return {ip, ok: true};
+  }
+  if (kept === null) kept = $("prefix").value;
+  const rest = text.slice(cut + 1).trim(), prefix = IPv4.parsePrefix(rest);
+  if (ip !== null && prefix !== null) $("prefix").value = rest.includes(".") ? rest : "/" + prefix;
+  return {ip, ok: prefix !== null};
+}
+/* IP kutusundaki "/" ve sonrasını siler; geçerli olan maske, maske kutusundakidir */
+function dropSlash(){
+  const text = $("ip").value, cut = text.indexOf("/");
+  if (cut >= 0) $("ip").value = text.slice(0, cut).trim();
+  kept = null;
+}
+function tidyIp(){
+  const {ip, ok} = readIp();
+  if (ip !== null && ok) dropSlash();
+}
 function update(){
-  const ip = IPv4.parse($("ip").value);
+  const {ip, ok} = readIp();
   if (ip === null) return fail("Geçerli bir IPv4 adresi yazın, örneğin 192.168.1.10.", "ip");
+  if (!ok) return fail("“/” işaretinden sonra geçerli bir CIDR (0 – 32) veya subnet mask yazın, örneğin /24 ya da /255.255.255.0.", "ip");
   const prefix = IPv4.parsePrefix($("prefix").value);
   if (prefix === null) return fail("Geçerli bir CIDR (/0 – /32) veya subnet mask yazın.", "prefix");
   // İkinci IP "10.0.0.1/26" biçiminde de yazılabilir; hesap her zaman yukarıdaki maskeyle yapılır
@@ -227,7 +252,7 @@ function update(){
 
   const mask = IPv4.mask(prefix), net = and(ip, mask), part = i => i < prefix ? "" : "h";
   const focus = [...document.querySelectorAll("button.bit")].indexOf(document.activeElement);
-  const flip = i => { $("ip").value = IPv4.text(ip + (bin(ip)[i] === "1" ? -1 : 1) * 2 ** (31 - i)); update(); };
+  const flip = i => { dropSlash(); $("ip").value = IPv4.text(ip + (bin(ip)[i] === "1" ? -1 : 1) * 2 ** (31 - i)); update(); };
   const rows = [bitRow("IP " + IPv4.text(ip), bin(ip), part, flip), bitRow("Maske /" + prefix, bin(mask), part), bitRow("Ağ " + IPv4.text(net), bin(net), part)];
   rows[2].classList.add("line");
   if (other !== null){
@@ -259,20 +284,11 @@ function update(){
   table(a.map((x, i) => ({cells: [[i + 1 + ".", "t"], [x, "r"], [m[i], "r"], [r[i], "r"],
     m[i] === "255" ? ["Maske 255: aynen geçti", "t"] : m[i] === "0" ? ["Maske 0: sıfırlandı", "t"] : `${oct(x)} AND ${oct(m[i])} = ${oct(r[i])}`]})));
 }
-$("ip").addEventListener("input", () => {
-  // "10.0.0.1/26" yapıştırılırsa iki alana ayır; /1, /2, /3 yazımı sürüyor olabilir, onlar "change" anında ayrılır
-  const m = /^\s*([\d.]+)\s*\/\s*(\d{1,2}|\d+\.\d+\.\d+\.\d+)\s*$/.exec($("ip").value);
-  if (m && IPv4.parse(m[1]) !== null && IPv4.parsePrefix(m[2]) !== null && !/^[0-3]$/.test(m[2])){
-    $("ip").value = m[1]; $("prefix").value = m[2].includes(".") ? m[2] : "/" + m[2];
-  }
-  update();
-});
-$("ip").addEventListener("change", () => {
-  const m = /^\s*([\d.]+)\s*\/\s*([0-3])\s*$/.exec($("ip").value);
-  if (m && IPv4.parse(m[1]) !== null){ $("ip").value = m[1]; $("prefix").value = "/" + m[2]; update(); }
-});
-for (const id of ["prefix", "other"]) $(id).addEventListener("input", update);
-$("slider").addEventListener("input", () => { $("prefix").value = "/" + $("slider").value; update(); });
+$("ip").addEventListener("input", update);
+$("ip").addEventListener("change", tidyIp);    // yeniden çizme: sonuç zaten güncel, çizim o an tıklanan öğeyi yok eder
+$("prefix").addEventListener("input", () => { dropSlash(); update(); });
+$("other").addEventListener("input", update);
+$("slider").addEventListener("input", () => { dropSlash(); $("prefix").value = "/" + $("slider").value; update(); });
 update();
 </script>
 </body>

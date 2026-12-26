@@ -258,7 +258,7 @@ function update(){
   facts([["Yeni subnet mask", IPv4.text(IPv4.mask(p))], ["Alt ağ başına IP", num(first.total)], ["Alt ağ başına kullanılabilir", num(first.usable)], ["Ödünç alınan bit", k]]);
   note([base.ip !== base.network ? `Yazdığınız adres bir ağ adresi değil; hesap ${cidr(base)} ağıyla yapılıyor.` : "",
     count > +raw ? `Eşit parça sayısı ikinin kuvveti olmalıdır. ${num(+raw)} yerine ${num(count)} parça oluşur, ${num(count - +raw)} tanesi yedek kalır.` : "",
-    p === 31 ? "/31 alt ağlar yalnızca iki router arasındaki bağlantılar için uygundur (RFC 3021)." : ""].filter(Boolean).join(" "));
+    p === 31 ? "/31 alt ağlar yalnızca iki router arasındaki bağlantılar için uygundur (RFC 3021)." : p === 32 ? "/32 alt ağlarda yalnızca bir adres vardır; her parça tek bir cihazı gösterir." : ""].filter(Boolean).join(" "));
 
   map(count <= SHOW ? list.map(s => ({total: s.total, label: IPv4.text(s.network)})) : [{total: base.total, label: num(count) + " eşit parça"}], base.total);
   $("from").textContent = IPv4.text(base.network); $("to").textContent = IPv4.text(base.last);

@@ -264,7 +264,9 @@ function draw(r){
   $("from").textContent = IPv4.text(base.network);
   $("to").textContent = IPv4.text(base.last);
   const left = base.total - r.needed;
-  $("summary").textContent = `${num(base.total)} adresin ${num(r.needed)} tanesi dağıtıldı (${r.needed / base.total < 0.001 ? "%0,1'den az" : "%" + (r.needed / base.total * 100).toLocaleString("tr-TR", {maximumFractionDigits: 1})}), ${num(left)} adres boş.`;
+  const share = r.needed / base.total;             // yuvarlama yüzünden boş yer varken "%100" yazılmaz
+  const percent = share < 0.001 ? "%0,1'den az" : left && share >= 0.9995 ? "%99,9'dan fazla" : "%" + (share * 100).toLocaleString("tr-TR", {maximumFractionDigits: 1});
+  $("summary").textContent = `${num(base.total)} adresin ${num(r.needed)} tanesi dağıtıldı (${percent}), ${num(left)} adres boş.`;
 
   $("rows").replaceChildren(...rows.map((s, i) => {
     const tr = el("tr"), name = el("td", s.name), chip = el("span", undefined, "chip");
